@@ -17,6 +17,15 @@ const DIRECTIONS = ['LEFT', 'UP', 'DOWN', 'RIGHT'];
 const ARROW_SYMBOLS = { LEFT: '←', UP: '↑', DOWN: '↓', RIGHT: '→' };
 const KEY_TO_DIRECTION = { ArrowLeft: 'LEFT', ArrowUp: 'UP', ArrowDown: 'DOWN', ArrowRight: 'RIGHT' };
 
+const FIRST_PAGE_NOTE_COUNTS = [10, 12, 15, 20];
+const PREVIEW_COUNT = 3;
+
+function getPageNoteCount(pageIndex) {
+  if (pageIndex < FIRST_PAGE_NOTE_COUNTS.length) return FIRST_PAGE_NOTE_COUNTS[pageIndex];
+  const extraPages = pageIndex - FIRST_PAGE_NOTE_COUNTS.length + 1;
+  return FIRST_PAGE_NOTE_COUNTS[FIRST_PAGE_NOTE_COUNTS.length - 1] + extraPages * 5;
+}
+
 // ---- TitleScene ----
 class TitleScene extends Phaser.Scene {
   constructor() { super('TitleScene'); }
@@ -34,26 +43,75 @@ class GameScene extends Phaser.Scene {
   constructor() { super('GameScene'); }
 
   create() {
-    this.currentNote = null;
-    this.noteText = this.add.text(400, 300, '', { fontSize: '96px', color: '#ffffff' }).setOrigin(0.5);
-    this.pickNextNote();
+    this.pageIndex = 0;
+    this.notesClearedInPage = 0;
+    this.noteQueue = [];
+
+    this.pageText = this.add.text(20, 20, '', { fontSize: '18px', color: '#ffffff' });
+    this.currentNoteText = this.add.text(400, 320, '', { fontSize: '96px', color: '#ffffff' }).setOrigin(0.5);
+    this.previewTexts = [];
+    for (let i = 0; i < PREVIEW_COUNT; i++) {
+      const previewText = this.add.text(560 + i * 50, 340, '', { fontSize: '32px', color: '#94a3b8' }).setOrigin(0.5);
+      this.previewTexts.push(previewText);
+    }
+
+    this.fillNoteQueue();
+    this.refreshNoteDisplay();
+    this.updatePageText();
+
     this.input.keyboard.on('keydown', (event) => this.handleKeyInput(event));
   }
 
-  pickNextNote() {
-    this.currentNote = Phaser.Utils.Array.GetRandom(DIRECTIONS);
-    this.noteText.setText(ARROW_SYMBOLS[this.currentNote]);
-    this.noteText.setColor('#ffffff');
+  fillNoteQueue() {
+    while (this.noteQueue.length < PREVIEW_COUNT + 1) {
+      this.noteQueue.push(Phaser.Utils.Array.GetRandom(DIRECTIONS));
+    }
+  }
+
+  refreshNoteDisplay() {
+    this.currentNoteText.setText(ARROW_SYMBOLS[this.noteQueue[0]]);
+    this.currentNoteText.setColor('#ffffff');
+    for (let i = 0; i < PREVIEW_COUNT; i++) {
+      this.previewTexts[i].setText(ARROW_SYMBOLS[this.noteQueue[i + 1]]);
+    }
+  }
+
+  updatePageText() {
+    this.pageText.setText(`페이지 ${this.pageIndex + 1} (${this.notesClearedInPage}/${getPageNoteCount(this.pageIndex)})`);
+  }
+
+  advanceNote() {
+    this.noteQueue.shift();
+    this.fillNoteQueue();
+    this.notesClearedInPage++;
+
+    if (this.notesClearedInPage >= getPageNoteCount(this.pageIndex)) {
+      this.notesClearedInPage = 0;
+      this.pageIndex++;
+      this.onPageCleared();
+    }
+
+    this.refreshNoteDisplay();
+    this.updatePageText();
+  }
+
+  onPageCleared() {
+    // Task 4에서 제한시간 +30초 보너스 로직이 추가된다.
+  }
+
+  onWrongNote() {
+    // Task 4에서 제한시간 -1초 페널티 로직이 추가된다.
   }
 
   handleKeyInput(event) {
     const direction = KEY_TO_DIRECTION[event.code];
     if (!direction) return;
-    if (direction === this.currentNote) {
-      this.noteText.setColor('#4ade80');
-      this.pickNextNote();
+    if (direction === this.noteQueue[0]) {
+      this.currentNoteText.setColor('#4ade80');
+      this.advanceNote();
     } else {
-      this.noteText.setColor('#f87171');
+      this.currentNoteText.setColor('#f87171');
+      this.onWrongNote();
     }
   }
 }
