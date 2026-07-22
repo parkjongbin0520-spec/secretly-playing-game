@@ -12,6 +12,11 @@
 <div id="game-container"></div>
 <script src="https://cdn.jsdelivr.net/npm/phaser@3.70.0/dist/phaser.min.js"></script>
 <script>
+// ---- 상수 ----
+const DIRECTIONS = ['LEFT', 'UP', 'DOWN', 'RIGHT'];
+const ARROW_SYMBOLS = { LEFT: '←', UP: '↑', DOWN: '↓', RIGHT: '→' };
+const KEY_TO_DIRECTION = { ArrowLeft: 'LEFT', ArrowUp: 'UP', ArrowDown: 'DOWN', ArrowRight: 'RIGHT' };
+
 // ---- TitleScene ----
 class TitleScene extends Phaser.Scene {
   constructor() { super('TitleScene'); }
@@ -29,7 +34,27 @@ class GameScene extends Phaser.Scene {
   constructor() { super('GameScene'); }
 
   create() {
-    this.add.text(400, 300, '게임 화면 (준비 중)', { fontSize: '28px', color: '#ffffff' }).setOrigin(0.5);
+    this.currentNote = null;
+    this.noteText = this.add.text(400, 300, '', { fontSize: '96px', color: '#ffffff' }).setOrigin(0.5);
+    this.pickNextNote();
+    this.input.keyboard.on('keydown', (event) => this.handleKeyInput(event));
+  }
+
+  pickNextNote() {
+    this.currentNote = Phaser.Utils.Array.GetRandom(DIRECTIONS);
+    this.noteText.setText(ARROW_SYMBOLS[this.currentNote]);
+    this.noteText.setColor('#ffffff');
+  }
+
+  handleKeyInput(event) {
+    const direction = KEY_TO_DIRECTION[event.code];
+    if (!direction) return;
+    if (direction === this.currentNote) {
+      this.noteText.setColor('#4ade80');
+      this.pickNextNote();
+    } else {
+      this.noteText.setColor('#f87171');
+    }
   }
 }
 
