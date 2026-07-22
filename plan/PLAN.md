@@ -547,7 +547,8 @@ game.scene.keys.GameScene.applyTimeDelta(-999);
 
 **Interfaces:**
 - Consumes: `this.isGameOver` (Task 4)
-- Produces: 상수 `TEACHER_STATE`, `AWAY_MIN_BEFORE_SURPRISE_MS`, `SURPRISE_CHANCE_PER_SEC`, `WARNING_DELAY_RANGE`, `WARNING_DURATION_MS`, `LOOKING_DURATION_RANGE`, `LOOKING_BUFFER_MS`. `GameScene`의 `this.teacherState`, `this.lookingBufferActive`, `update(time, delta)`, `scheduleWarning()`, `enterWarning()`, `enterLooking()`, `enterAway()`. 이번 태스크에서는 아직 입력에 영향을 주지 않는다(시각 확인용). Task 6이 `this.teacherState`/`this.lookingBufferActive`를 읽어 의심치 게이지에 연결한다.
+- Produces: 상수 `TEACHER_STATE`, `WARNING_EARLIEST_MS`, `SURPRISE_THRESHOLD_MS`, `TRANSITION_CHANCE_PER_SEC`, `WARNING_DURATION_RANGE`, `LOOKING_DURATION_RANGE`, `LOOKING_BUFFER_MS`. `GameScene`의 `this.teacherState`, `this.lookingBufferActive`, `update(time, delta)`, `enterWarning()`, `enterLooking()`, `enterAway()`. 이번 태스크에서는 아직 입력에 영향을 주지 않는다(시각 확인용). Task 6이 `this.teacherState`/`this.lookingBufferActive`를 읽어 의심치 게이지에 연결한다.
+- **전환 타이밍 규칙** (spec/몰래게임하기-DESIGN.md 3.1 갱신 반영): "안 봄" 진입 후 3초 전에는 어떤 전환도 없다. 3초 이후 매초 `TRANSITION_CHANCE_PER_SEC`(15%) 확률로 전환이 발동한다 — 9초 미만이면 무조건 "경고 후 전환", 9초 이상이면 "경고 후 전환"과 "예고 없는 전환" 중 50:50으로 하나를 고른다. 별도의 `scheduleWarning()` 타이머 없이 `update()`의 매 프레임 확률 판정 하나로 두 전환 경로를 모두 처리한다(원래 계획의 `WARNING_DELAY_RANGE` 타이머 스케줄링 방식은 9초 임계값보다 먼저 항상 발동해 "예고 없는 전환"이 발생 불가능해지는 결함이 있어 폐기됨).
 
 - [ ] **Step 1: 선생님 상태 상수 추가**
 
@@ -569,11 +570,11 @@ function getPageNoteCount(pageIndex) {
 }
 
 const TEACHER_STATE = { AWAY: 'AWAY', WARNING: 'WARNING', LOOKING: 'LOOKING' };
-const AWAY_MIN_BEFORE_SURPRISE_MS = 9000;
-const SURPRISE_CHANCE_PER_SEC = 0.15;
-const WARNING_DELAY_RANGE = [3000, 6000];
-const WARNING_DURATION_MS = 500;
-const LOOKING_DURATION_RANGE = [2000, 4000];
+const WARNING_EARLIEST_MS = 3000;
+const SURPRISE_THRESHOLD_MS = 9000;
+const TRANSITION_CHANCE_PER_SEC = 0.15;
+const WARNING_DURATION_RANGE = [200, 1000];
+const LOOKING_DURATION_RANGE = [1000, 2000];
 const LOOKING_BUFFER_MS = 700;
 ```
 
@@ -594,7 +595,6 @@ new_string:
     this.teacherState = TEACHER_STATE.AWAY;
     this.awayElapsedMs = 0;
     this.lookingBufferActive = false;
-    this.warningTimerEvent = null;
 
     this.teacherBox = this.add.rectangle(400, 60, 160, 60, 0x22c55e).setStrokeStyle(4, 0x16a34a);
     this.teacherLabel = this.add.text(400, 60, '선생님 (안 봄)', { fontSize: '16px', color: '#ffffff' }).setOrigin(0.5);
@@ -602,7 +602,7 @@ new_string:
     this.pageText = this.add.text(20, 20, '', { fontSize: '18px', color: '#ffffff' });
 ```
 
-- [ ] **Step 3: 상태 전환 시작 호출 + `update()`/상태 머신 함수 추가**
+- [ ] **Step 3: `update()`/상태 머신 함수 추가**
 
 old_string:
 ```js
@@ -614,8 +614,6 @@ old_string:
 
 new_string:
 ```js
-    this.scheduleWarning();
-
     this.input.keyboard.on('keydown', (event) => this.handleKeyInput(event));
   }
 
@@ -624,18 +622,18 @@ new_string:
 
     if (this.teacherState === TEACHER_STATE.AWAY) {
       this.awayElapsedMs += delta;
-      if (this.awayElapsedMs >= AWAY_MIN_BEFORE_SURPRISE_MS) {
-        const chanceThisFrame = SURPRISE_CHANCE_PER_SEC * (delta / 1000);
+      if (this.awayElapsedMs >= WARNING_EARLIEST_MS) {
+        const chanceThisFrame = TRANSITION_CHANCE_PER_SEC * (delta / 1000);
         if (Math.random() < chanceThisFrame) {
-          this.enterLooking();
+          const canSurprise = this.awayElapsedMs >= SURPRISE_THRESHOLD_MS;
+          if (canSurprise && Math.random() < 0.5) {
+            this.enterLooking();
+          } else {
+            this.enterWarning();
+          }
         }
       }
     }
-  }
-
-  scheduleWarning() {
-    const delay = Phaser.Math.Between(WARNING_DELAY_RANGE[0], WARNING_DELAY_RANGE[1]);
-    this.warningTimerEvent = this.time.delayedCall(delay, () => this.enterWarning());
   }
 
   enterWarning() {
@@ -643,15 +641,12 @@ new_string:
     this.teacherState = TEACHER_STATE.WARNING;
     this.teacherBox.setFillStyle(0xfacc15).setStrokeStyle(4, 0xca8a04);
     this.teacherLabel.setText('선생님 (경고!)');
-    this.time.delayedCall(WARNING_DURATION_MS, () => this.enterLooking());
+    const warningDuration = Phaser.Math.Between(WARNING_DURATION_RANGE[0], WARNING_DURATION_RANGE[1]);
+    this.time.delayedCall(warningDuration, () => this.enterLooking());
   }
 
   enterLooking() {
     if (this.isGameOver || this.teacherState === TEACHER_STATE.LOOKING) return;
-    if (this.warningTimerEvent) {
-      this.warningTimerEvent.remove();
-      this.warningTimerEvent = null;
-    }
     this.teacherState = TEACHER_STATE.LOOKING;
     this.teacherBox.setFillStyle(0xef4444).setStrokeStyle(4, 0xb91c1c);
     this.teacherLabel.setText('선생님 (봄!)');
@@ -667,7 +662,6 @@ new_string:
     this.awayElapsedMs = 0;
     this.teacherBox.setFillStyle(0x22c55e).setStrokeStyle(4, 0x16a34a);
     this.teacherLabel.setText('선생님 (안 봄)');
-    this.scheduleWarning();
   }
 
   fillNoteQueue() {
@@ -679,9 +673,10 @@ new_string:
 
 기대 결과:
 - 상단 선생님 박스가 기본적으로 초록색("안 봄")이다.
-- 몇 초 후 노란색("경고!")으로 짧게(약 0.5초) 바뀌었다가 빨간색("봄!")으로 전환된다.
-- 빨간색 상태가 2~4초 정도 유지된 뒤 다시 초록색("안 봄")으로 돌아간다.
-- 이 사이클이 반복되며, 가끔은(9초 이상 안 봄 상태가 유지된 경우) 노란색 경고 없이 곧바로 빨간색으로 바뀌는 경우도 관찰된다.
+- "안 봄" 진입 후 최소 3초 동안은 어떤 전환도 일어나지 않는다.
+- 3~9초 구간에서는 노란색("경고!")으로 짧게(0.2~1초) 바뀌었다가 빨간색("봄!")으로 전환되는 패턴만 관찰된다.
+- 빨간색 상태가 1~2초 정도 유지된 뒤 다시 초록색("안 봄")으로 돌아간다.
+- 이 사이클이 반복되며, 안 봄 상태가 9초 이상 유지된 경우에는 노란색 경고 없이 곧바로 빨간색으로 바뀌는 경우도 절반 정도의 확률로 관찰된다.
 - 이 상태 전환은 아직 노트 입력에 아무 영향을 주지 않는다(오답 처리도, 게임오버도 없음).
 
 ---
