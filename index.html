@@ -13,18 +13,19 @@
 <script src="https://cdn.jsdelivr.net/npm/phaser@3.70.0/dist/phaser.min.js"></script>
 <script>
 // ---- 상수 ----
-const DIRECTIONS = ['LEFT', 'UP', 'DOWN', 'RIGHT'];
-const ARROW_SYMBOLS = { LEFT: '←', UP: '↑', DOWN: '↓', RIGHT: '→' };
-const KEY_TO_DIRECTION = { ArrowLeft: 'LEFT', ArrowUp: 'UP', ArrowDown: 'DOWN', ArrowRight: 'RIGHT' };
+const NOTE_SETS = [
+  { label: 'QWER', symbols: ['Q', 'W', 'E', 'R'], codes: ['KeyQ', 'KeyW', 'KeyE', 'KeyR'] },
+  { label: 'ASDF', symbols: ['A', 'S', 'D', 'F'], codes: ['KeyA', 'KeyS', 'KeyD', 'KeyF'] },
+  { label: 'ZXCV', symbols: ['Z', 'X', 'C', 'V'], codes: ['KeyZ', 'KeyX', 'KeyC', 'KeyV'] },
+  { label: '1234', symbols: ['1', '2', '3', '4'], codes: ['Digit1', 'Digit2', 'Digit3', 'Digit4'] },
+  { label: '방향키', symbols: ['←', '↑', '↓', '→'], codes: ['ArrowLeft', 'ArrowUp', 'ArrowDown', 'ArrowRight'] },
+];
 
-const FIRST_PAGE_NOTE_COUNTS = [10, 12, 15, 20];
+const PAGE_NOTE_COUNT = 10;
+const PAGE_CLEAR_BONUS_SECONDS = 5;
 const PREVIEW_COUNT = 3;
 
-function getPageNoteCount(pageIndex) {
-  if (pageIndex < FIRST_PAGE_NOTE_COUNTS.length) return FIRST_PAGE_NOTE_COUNTS[pageIndex];
-  const extraPages = pageIndex - FIRST_PAGE_NOTE_COUNTS.length + 1;
-  return FIRST_PAGE_NOTE_COUNTS[FIRST_PAGE_NOTE_COUNTS.length - 1] + extraPages * 5;
-}
+const GAME_START_TIME_SECONDS = 30;
 
 const TEACHER_STATE = { AWAY: 'AWAY', WARNING: 'WARNING', LOOKING: 'LOOKING' };
 const WARNING_EARLIEST_MS = 3000;
@@ -32,9 +33,9 @@ const SURPRISE_THRESHOLD_MS = 9000;
 const TRANSITION_CHANCE_PER_SEC = 0.15;
 const WARNING_DURATION_RANGE = [200, 1000];
 const LOOKING_DURATION_RANGE = [1000, 2000];
-const LOOKING_BUFFER_MS = 700;
+const LOOKING_BUFFER_MS = 100;
 
-const SUSPICION_GAIN_PER_HIT = 18;
+const SUSPICION_GAIN_PER_HIT = 34;
 const SUSPICION_DECAY_PER_SEC = 5;
 const SUSPICION_BAR_WIDTH = 200;
 
@@ -59,28 +60,30 @@ class GameScene extends Phaser.Scene {
     this.pageIndex = 0;
     this.notesClearedInPage = 0;
     this.totalNotesCleared = 0;
-    this.timeRemaining = 120;
+    this.timeRemaining = GAME_START_TIME_SECONDS;
     this.suspicion = 0;
     this.noteQueue = [];
+    this.currentNoteSet = Phaser.Utils.Array.GetRandom(NOTE_SETS);
     this.teacherState = TEACHER_STATE.AWAY;
     this.awayElapsedMs = 0;
     this.lookingBufferActive = false;
 
-    this.teacherBox = this.add.rectangle(400, 60, 160, 60, 0x22c55e).setStrokeStyle(4, 0x16a34a);
-    this.teacherLabel = this.add.text(400, 60, '선생님 (안 봄)', { fontSize: '16px', color: '#ffffff' }).setOrigin(0.5);
+    this.teacherBox = this.add.rectangle(400, 100, 180, 60, 0x22c55e).setStrokeStyle(4, 0x16a34a);
+    this.teacherLabel = this.add.text(400, 100, '선생님 (안 봄)', { fontSize: '16px', color: '#ffffff' }).setOrigin(0.5);
 
     this.pageText = this.add.text(20, 20, '', { fontSize: '18px', color: '#ffffff' });
     this.timerText = this.add.text(780, 20, '', { fontSize: '18px', color: '#ffffff' }).setOrigin(1, 0);
-    this.currentNoteText = this.add.text(400, 320, '', { fontSize: '96px', color: '#ffffff' }).setOrigin(0.5);
+    this.noteSetLabel = this.add.text(400, 180, `입력 세트: ${this.currentNoteSet.label}`, { fontSize: '16px', color: '#94a3b8' }).setOrigin(0.5);
+    this.currentNoteText = this.add.text(400, 270, '', { fontSize: '96px', color: '#ffffff' }).setOrigin(0.5);
     this.previewTexts = [];
     for (let i = 0; i < PREVIEW_COUNT; i++) {
-      const previewText = this.add.text(560 + i * 50, 340, '', { fontSize: '32px', color: '#94a3b8' }).setOrigin(0.5);
+      const previewText = this.add.text(400 + (i - 1) * 100, 380, '', { fontSize: '32px', color: '#94a3b8' }).setOrigin(0.5);
       this.previewTexts.push(previewText);
     }
 
-    this.suspicionBarBg = this.add.rectangle(400, 560, SUSPICION_BAR_WIDTH, 16, 0x334155).setOrigin(0.5);
+    this.suspicionBarBg = this.add.rectangle(400, 460, SUSPICION_BAR_WIDTH, 16, 0x334155).setOrigin(0.5);
     this.suspicionBarFill = this.add.rectangle(
-      400 - SUSPICION_BAR_WIDTH / 2, 560, SUSPICION_BAR_WIDTH, 16, 0xf87171
+      400 - SUSPICION_BAR_WIDTH / 2, 460, SUSPICION_BAR_WIDTH, 16, 0xf87171
     ).setOrigin(0, 0.5);
     this.suspicionBarFill.scaleX = 0;
 
@@ -151,20 +154,21 @@ class GameScene extends Phaser.Scene {
 
   fillNoteQueue() {
     while (this.noteQueue.length < PREVIEW_COUNT + 1) {
-      this.noteQueue.push(Phaser.Utils.Array.GetRandom(DIRECTIONS));
+      this.noteQueue.push(Phaser.Math.Between(0, 3));
     }
   }
 
   refreshNoteDisplay() {
-    this.currentNoteText.setText(ARROW_SYMBOLS[this.noteQueue[0]]);
+    const symbols = this.currentNoteSet.symbols;
+    this.currentNoteText.setText(symbols[this.noteQueue[0]]);
     this.currentNoteText.setColor('#ffffff');
     for (let i = 0; i < PREVIEW_COUNT; i++) {
-      this.previewTexts[i].setText(ARROW_SYMBOLS[this.noteQueue[i + 1]]);
+      this.previewTexts[i].setText(symbols[this.noteQueue[i + 1]]);
     }
   }
 
   updatePageText() {
-    this.pageText.setText(`페이지 ${this.pageIndex + 1} (${this.notesClearedInPage}/${getPageNoteCount(this.pageIndex)})`);
+    this.pageText.setText(`페이지 ${this.pageIndex + 1} (${this.notesClearedInPage}/${PAGE_NOTE_COUNT})`);
   }
 
   advanceNote() {
@@ -173,7 +177,7 @@ class GameScene extends Phaser.Scene {
     this.notesClearedInPage++;
     this.totalNotesCleared++;
 
-    if (this.notesClearedInPage >= getPageNoteCount(this.pageIndex)) {
+    if (this.notesClearedInPage >= PAGE_NOTE_COUNT) {
       this.notesClearedInPage = 0;
       this.pageIndex++;
       this.onPageCleared();
@@ -184,7 +188,13 @@ class GameScene extends Phaser.Scene {
   }
 
   onPageCleared() {
-    this.applyTimeDelta(30);
+    this.applyTimeDelta(PAGE_CLEAR_BONUS_SECONDS);
+    this.pickNoteSet();
+  }
+
+  pickNoteSet() {
+    this.currentNoteSet = Phaser.Utils.Array.GetRandom(NOTE_SETS);
+    this.noteSetLabel.setText(`입력 세트: ${this.currentNoteSet.label}`);
   }
 
   onWrongNote() {
@@ -231,15 +241,15 @@ class GameScene extends Phaser.Scene {
 
   handleKeyInput(event) {
     if (this.isGameOver) return;
-    const direction = KEY_TO_DIRECTION[event.code];
-    if (!direction) return;
+    const noteIndex = this.currentNoteSet.codes.indexOf(event.code);
+    if (noteIndex === -1) return;
 
     if (this.isBeingWatched()) {
       this.addSuspicion(SUSPICION_GAIN_PER_HIT);
       if (this.isGameOver) return;
     }
 
-    if (direction === this.noteQueue[0]) {
+    if (noteIndex === this.noteQueue[0]) {
       this.currentNoteText.setColor('#4ade80');
       this.advanceNote();
     } else {
