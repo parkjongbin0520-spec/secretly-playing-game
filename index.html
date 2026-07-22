@@ -252,9 +252,7 @@ class GameScene extends Phaser.Scene {
     if (this.isGameOver) return;
     this.isGameOver = true;
     this.timerEvent.remove();
-    this.add.text(400, 470, `게임 오버: ${reason} (새로고침 후 다시 플레이하세요)`, { fontSize: '16px', color: '#fca5a5' })
-      .setOrigin(0.5)
-      .setDepth(10);
+    this.scene.start('GameOverScene', { reason, score: this.totalNotesCleared });
   }
 }
 
@@ -262,9 +260,21 @@ class GameScene extends Phaser.Scene {
 class GameOverScene extends Phaser.Scene {
   constructor() { super('GameOverScene'); }
 
+  init(data) {
+    this.reason = data.reason;
+    this.score = data.score;
+  }
+
   create() {
-    this.add.text(400, 300, '게임 오버 화면 (준비 중)', { fontSize: '28px', color: '#ffffff' }).setOrigin(0.5);
-    this.input.once('pointerdown', () => this.scene.start('TitleScene'));
+    this.add.text(400, 250, `게임 오버: ${this.reason}`, { fontSize: '32px', color: '#ffffff' }).setOrigin(0.5);
+    this.add.text(400, 310, `최종 점수(클리어한 노트 수): ${this.score}`, { fontSize: '22px', color: '#cbd5e1' }).setOrigin(0.5);
+    const restartText = this.add.text(400, 380, '클릭하거나 스페이스바를 눌러 다시 시작', { fontSize: '18px', color: '#94a3b8' })
+      .setOrigin(0.5)
+      .setInteractive();
+
+    const restart = () => this.scene.start('GameScene');
+    restartText.on('pointerdown', restart);
+    this.input.keyboard.once('keydown-SPACE', restart);
   }
 }
 
