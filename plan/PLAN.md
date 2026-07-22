@@ -694,13 +694,13 @@ new_string:
 
 old_string:
 ```js
-const LOOKING_DURATION_RANGE = [2000, 4000];
+const LOOKING_DURATION_RANGE = [1000, 2000];
 const LOOKING_BUFFER_MS = 700;
 ```
 
 new_string:
 ```js
-const LOOKING_DURATION_RANGE = [2000, 4000];
+const LOOKING_DURATION_RANGE = [1000, 2000];
 const LOOKING_BUFFER_MS = 700;
 
 const SUSPICION_GAIN_PER_HIT = 18;
@@ -755,7 +755,12 @@ new_string:
 old_string:
 ```js
         if (Math.random() < chanceThisFrame) {
-          this.enterLooking();
+          const canSurprise = this.awayElapsedMs >= SURPRISE_THRESHOLD_MS;
+          if (canSurprise && Math.random() < 0.5) {
+            this.enterLooking();
+          } else {
+            this.enterWarning();
+          }
         }
       }
     }
@@ -765,7 +770,12 @@ old_string:
 new_string:
 ```js
         if (Math.random() < chanceThisFrame) {
-          this.enterLooking();
+          const canSurprise = this.awayElapsedMs >= SURPRISE_THRESHOLD_MS;
+          if (canSurprise && Math.random() < 0.5) {
+            this.enterLooking();
+          } else {
+            this.enterWarning();
+          }
           return;
         }
       }
