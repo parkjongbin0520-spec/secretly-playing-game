@@ -43,11 +43,15 @@ class GameScene extends Phaser.Scene {
   constructor() { super('GameScene'); }
 
   create() {
+    this.isGameOver = false;
     this.pageIndex = 0;
     this.notesClearedInPage = 0;
+    this.totalNotesCleared = 0;
+    this.timeRemaining = 120;
     this.noteQueue = [];
 
     this.pageText = this.add.text(20, 20, '', { fontSize: '18px', color: '#ffffff' });
+    this.timerText = this.add.text(780, 20, '', { fontSize: '18px', color: '#ffffff' }).setOrigin(1, 0);
     this.currentNoteText = this.add.text(400, 320, '', { fontSize: '96px', color: '#ffffff' }).setOrigin(0.5);
     this.previewTexts = [];
     for (let i = 0; i < PREVIEW_COUNT; i++) {
@@ -58,6 +62,13 @@ class GameScene extends Phaser.Scene {
     this.fillNoteQueue();
     this.refreshNoteDisplay();
     this.updatePageText();
+    this.updateTimerText();
+
+    this.timerEvent = this.time.addEvent({
+      delay: 1000,
+      loop: true,
+      callback: () => this.applyTimeDelta(-1),
+    });
 
     this.input.keyboard.on('keydown', (event) => this.handleKeyInput(event));
   }
@@ -84,6 +95,7 @@ class GameScene extends Phaser.Scene {
     this.noteQueue.shift();
     this.fillNoteQueue();
     this.notesClearedInPage++;
+    this.totalNotesCleared++;
 
     if (this.notesClearedInPage >= getPageNoteCount(this.pageIndex)) {
       this.notesClearedInPage = 0;
@@ -96,14 +108,28 @@ class GameScene extends Phaser.Scene {
   }
 
   onPageCleared() {
-    // Task 4에서 제한시간 +30초 보너스 로직이 추가된다.
+    this.applyTimeDelta(30);
   }
 
   onWrongNote() {
-    // Task 4에서 제한시간 -1초 페널티 로직이 추가된다.
+    this.applyTimeDelta(-1);
+  }
+
+  applyTimeDelta(deltaSeconds) {
+    if (this.isGameOver) return;
+    this.timeRemaining = Math.max(0, this.timeRemaining + deltaSeconds);
+    this.updateTimerText();
+    if (this.timeRemaining <= 0) {
+      this.triggerGameOver('시간 종료');
+    }
+  }
+
+  updateTimerText() {
+    this.timerText.setText(`남은 시간: ${this.timeRemaining}초`);
   }
 
   handleKeyInput(event) {
+    if (this.isGameOver) return;
     const direction = KEY_TO_DIRECTION[event.code];
     if (!direction) return;
     if (direction === this.noteQueue[0]) {
@@ -113,6 +139,15 @@ class GameScene extends Phaser.Scene {
       this.currentNoteText.setColor('#f87171');
       this.onWrongNote();
     }
+  }
+
+  triggerGameOver(reason) {
+    if (this.isGameOver) return;
+    this.isGameOver = true;
+    this.timerEvent.remove();
+    this.add.text(400, 470, `게임 오버: ${reason} (새로고침 후 다시 플레이하세요)`, { fontSize: '16px', color: '#fca5a5' })
+      .setOrigin(0.5)
+      .setDepth(10);
   }
 }
 
