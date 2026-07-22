@@ -34,6 +34,10 @@ const WARNING_DURATION_RANGE = [200, 1000];
 const LOOKING_DURATION_RANGE = [1000, 2000];
 const LOOKING_BUFFER_MS = 700;
 
+const SUSPICION_GAIN_PER_HIT = 18;
+const SUSPICION_DECAY_PER_SEC = 5;
+const SUSPICION_BAR_WIDTH = 200;
+
 // ---- TitleScene ----
 class TitleScene extends Phaser.Scene {
   constructor() { super('TitleScene'); }
@@ -56,6 +60,7 @@ class GameScene extends Phaser.Scene {
     this.notesClearedInPage = 0;
     this.totalNotesCleared = 0;
     this.timeRemaining = 120;
+    this.suspicion = 0;
     this.noteQueue = [];
     this.teacherState = TEACHER_STATE.AWAY;
     this.awayElapsedMs = 0;
@@ -73,10 +78,17 @@ class GameScene extends Phaser.Scene {
       this.previewTexts.push(previewText);
     }
 
+    this.suspicionBarBg = this.add.rectangle(400, 560, SUSPICION_BAR_WIDTH, 16, 0x334155).setOrigin(0.5);
+    this.suspicionBarFill = this.add.rectangle(
+      400 - SUSPICION_BAR_WIDTH / 2, 560, SUSPICION_BAR_WIDTH, 16, 0xf87171
+    ).setOrigin(0, 0.5);
+    this.suspicionBarFill.scaleX = 0;
+
     this.fillNoteQueue();
     this.refreshNoteDisplay();
     this.updatePageText();
     this.updateTimerText();
+    this.updateSuspicionBar();
 
     this.timerEvent = this.time.addEvent({
       delay: 1000,
@@ -101,9 +113,12 @@ class GameScene extends Phaser.Scene {
           } else {
             this.enterWarning();
           }
+          return;
         }
       }
     }
+
+    this.decaySuspicion(delta);
   }
 
   enterWarning() {
@@ -189,10 +204,41 @@ class GameScene extends Phaser.Scene {
     this.timerText.setText(`남은 시간: ${this.timeRemaining}초`);
   }
 
+  isBeingWatched() {
+    return this.teacherState === TEACHER_STATE.LOOKING && !this.lookingBufferActive;
+  }
+
+  addSuspicion(amount) {
+    if (this.isGameOver) return;
+    this.suspicion = Math.min(100, this.suspicion + amount);
+    this.updateSuspicionBar();
+    if (this.suspicion >= 100) {
+      this.triggerGameOver('들킴');
+    }
+  }
+
+  decaySuspicion(delta) {
+    if (this.isGameOver) return;
+    if (!this.isBeingWatched()) {
+      this.suspicion = Math.max(0, this.suspicion - SUSPICION_DECAY_PER_SEC * (delta / 1000));
+      this.updateSuspicionBar();
+    }
+  }
+
+  updateSuspicionBar() {
+    this.suspicionBarFill.scaleX = this.suspicion / 100;
+  }
+
   handleKeyInput(event) {
     if (this.isGameOver) return;
     const direction = KEY_TO_DIRECTION[event.code];
     if (!direction) return;
+
+    if (this.isBeingWatched()) {
+      this.addSuspicion(SUSPICION_GAIN_PER_HIT);
+      if (this.isGameOver) return;
+    }
+
     if (direction === this.noteQueue[0]) {
       this.currentNoteText.setColor('#4ade80');
       this.advanceNote();
