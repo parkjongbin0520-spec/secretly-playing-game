@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>몰래 게임하기</title>
+<style>
+  body { margin:0; background:#111827; display:flex; justify-content:center; align-items:center; height:100vh; }
+</style>
+</head>
+<body>
+<div id="game-container"></div>
+<script src="https://cdn.jsdelivr.net/npm/phaser@3.70.0/dist/phaser.min.js"></script>
+<script>
+// ---- TitleScene ----
+class TitleScene extends Phaser.Scene {
+  constructor() { super('TitleScene'); }
+
+  create() {
+    this.add.text(400, 250, '몰래 게임하기', { fontSize: '48px', color: '#ffffff' }).setOrigin(0.5);
+    this.add.text(400, 330, '클릭하거나 스페이스바를 눌러 시작', { fontSize: '20px', color: '#cbd5e1' }).setOrigin(0.5);
+    this.input.once('pointerdown', () => this.scene.start('GameScene'));
+    this.input.keyboard.once('keydown-SPACE', () => this.scene.start('GameScene'));
+  }
+}
+
+// ---- GameScene ----
+class GameScene extends Phaser.Scene {
+  constructor() { super('GameScene'); }
+
+  create() {
+    this.add.text(400, 300, '게임 화면 (준비 중)', { fontSize: '28px', color: '#ffffff' }).setOrigin(0.5);
+  }
+}
+
+// ---- GameOverScene ----
+class GameOverScene extends Phaser.Scene {
+  constructor() { super('GameOverScene'); }
+
+  create() {
+    this.add.text(400, 300, '게임 오버 화면 (준비 중)', { fontSize: '28px', color: '#ffffff' }).setOrigin(0.5);
+    this.input.once('pointerdown', () => this.scene.start('TitleScene'));
+  }
+}
+
+// ---- 게임 설정 ----
+const config = {
+  type: Phaser.AUTO,
+  width: 800,
+  height: 600,
+  backgroundColor: '#2b2d42',
+  parent: 'game-container',
+  scene: [TitleScene, GameScene, GameOverScene],
+};
+
+new Phaser.Game(config);
+</script>
+</body>
+</html>
