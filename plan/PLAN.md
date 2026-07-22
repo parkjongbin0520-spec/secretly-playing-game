@@ -118,7 +118,7 @@ new Phaser.Game(config);
 
 **Interfaces:**
 - Consumes: 없음 (독립적으로 동작)
-- Produces: 전역 상수 `DIRECTIONS`, `ARROW_SYMBOLS`, `KEY_TO_DIRECTION`. `GameScene`의 `this.currentNote`, `pickNextNote()`, `handleKeyInput(event)`. Task 3에서 이 로직을 노트 큐 방식으로 교체한다.
+- Produces: 전역 상수 `DIRECTIONS`, `ARROW_SYMBOLS`, `KEY_TO_DIRECTION`. `GameScene`의 `this.currentNote`, `this.awaitingAdvance`, `pickNextNote()`, `handleKeyInput(event)`. 정답 입력 시 초록색 피드백이 실제로 눈에 보이도록 150ms 지연 후 다음 노트로 넘어간다(`this.awaitingAdvance`로 그 사이 중복 입력을 막는다). Task 3에서 이 로직을 노트 큐 방식으로 교체한다.
 
 - [ ] **Step 1: 상수 추가**
 
@@ -157,6 +157,7 @@ class GameScene extends Phaser.Scene {
 
   create() {
     this.currentNote = null;
+    this.awaitingAdvance = false;
     this.noteText = this.add.text(400, 300, '', { fontSize: '96px', color: '#ffffff' }).setOrigin(0.5);
     this.pickNextNote();
     this.input.keyboard.on('keydown', (event) => this.handleKeyInput(event));
@@ -169,11 +170,16 @@ class GameScene extends Phaser.Scene {
   }
 
   handleKeyInput(event) {
+    if (this.awaitingAdvance) return;
     const direction = KEY_TO_DIRECTION[event.code];
     if (!direction) return;
     if (direction === this.currentNote) {
       this.noteText.setColor('#4ade80');
-      this.pickNextNote();
+      this.awaitingAdvance = true;
+      this.time.delayedCall(150, () => {
+        this.awaitingAdvance = false;
+        this.pickNextNote();
+      });
     } else {
       this.noteText.setColor('#f87171');
     }
