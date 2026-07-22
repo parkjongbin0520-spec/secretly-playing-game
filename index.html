@@ -26,6 +26,14 @@ function getPageNoteCount(pageIndex) {
   return FIRST_PAGE_NOTE_COUNTS[FIRST_PAGE_NOTE_COUNTS.length - 1] + extraPages * 5;
 }
 
+const TEACHER_STATE = { AWAY: 'AWAY', WARNING: 'WARNING', LOOKING: 'LOOKING' };
+const AWAY_MIN_BEFORE_SURPRISE_MS = 9000;
+const SURPRISE_CHANCE_PER_SEC = 0.15;
+const WARNING_DELAY_RANGE = [3000, 6000];
+const WARNING_DURATION_MS = 500;
+const LOOKING_DURATION_RANGE = [2000, 4000];
+const LOOKING_BUFFER_MS = 700;
+
 // ---- TitleScene ----
 class TitleScene extends Phaser.Scene {
   constructor() { super('TitleScene'); }
@@ -49,6 +57,13 @@ class GameScene extends Phaser.Scene {
     this.totalNotesCleared = 0;
     this.timeRemaining = 120;
     this.noteQueue = [];
+    this.teacherState = TEACHER_STATE.AWAY;
+    this.awayElapsedMs = 0;
+    this.lookingBufferActive = false;
+    this.warningTimerEvent = null;
+
+    this.teacherBox = this.add.rectangle(400, 60, 160, 60, 0x22c55e).setStrokeStyle(4, 0x16a34a);
+    this.teacherLabel = this.add.text(400, 60, '선생님 (안 봄)', { fontSize: '16px', color: '#ffffff' }).setOrigin(0.5);
 
     this.pageText = this.add.text(20, 20, '', { fontSize: '18px', color: '#ffffff' });
     this.timerText = this.add.text(780, 20, '', { fontSize: '18px', color: '#ffffff' }).setOrigin(1, 0);
@@ -70,7 +85,60 @@ class GameScene extends Phaser.Scene {
       callback: () => this.applyTimeDelta(-1),
     });
 
+    this.scheduleWarning();
+
     this.input.keyboard.on('keydown', (event) => this.handleKeyInput(event));
+  }
+
+  update(time, delta) {
+    if (this.isGameOver) return;
+
+    if (this.teacherState === TEACHER_STATE.AWAY) {
+      this.awayElapsedMs += delta;
+      if (this.awayElapsedMs >= AWAY_MIN_BEFORE_SURPRISE_MS) {
+        const chanceThisFrame = SURPRISE_CHANCE_PER_SEC * (delta / 1000);
+        if (Math.random() < chanceThisFrame) {
+          this.enterLooking();
+        }
+      }
+    }
+  }
+
+  scheduleWarning() {
+    const delay = Phaser.Math.Between(WARNING_DELAY_RANGE[0], WARNING_DELAY_RANGE[1]);
+    this.warningTimerEvent = this.time.delayedCall(delay, () => this.enterWarning());
+  }
+
+  enterWarning() {
+    if (this.isGameOver || this.teacherState !== TEACHER_STATE.AWAY) return;
+    this.teacherState = TEACHER_STATE.WARNING;
+    this.teacherBox.setFillStyle(0xfacc15).setStrokeStyle(4, 0xca8a04);
+    this.teacherLabel.setText('선생님 (경고!)');
+    this.time.delayedCall(WARNING_DURATION_MS, () => this.enterLooking());
+  }
+
+  enterLooking() {
+    if (this.isGameOver || this.teacherState === TEACHER_STATE.LOOKING) return;
+    if (this.warningTimerEvent) {
+      this.warningTimerEvent.remove();
+      this.warningTimerEvent = null;
+    }
+    this.teacherState = TEACHER_STATE.LOOKING;
+    this.teacherBox.setFillStyle(0xef4444).setStrokeStyle(4, 0xb91c1c);
+    this.teacherLabel.setText('선생님 (봄!)');
+    this.lookingBufferActive = true;
+    this.time.delayedCall(LOOKING_BUFFER_MS, () => { this.lookingBufferActive = false; });
+    const lookDuration = Phaser.Math.Between(LOOKING_DURATION_RANGE[0], LOOKING_DURATION_RANGE[1]);
+    this.time.delayedCall(lookDuration, () => this.enterAway());
+  }
+
+  enterAway() {
+    if (this.isGameOver) return;
+    this.teacherState = TEACHER_STATE.AWAY;
+    this.awayElapsedMs = 0;
+    this.teacherBox.setFillStyle(0x22c55e).setStrokeStyle(4, 0x16a34a);
+    this.teacherLabel.setText('선생님 (안 봄)');
+    this.scheduleWarning();
   }
 
   fillNoteQueue() {
