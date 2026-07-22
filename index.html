@@ -63,6 +63,7 @@ class GameScene extends Phaser.Scene {
     this.timeRemaining = GAME_START_TIME_SECONDS;
     this.suspicion = 0;
     this.noteQueue = [];
+    this.pageNotesQueued = 0;
     this.currentNoteSet = Phaser.Utils.Array.GetRandom(NOTE_SETS);
     this.teacherState = TEACHER_STATE.AWAY;
     this.awayElapsedMs = 0;
@@ -153,8 +154,9 @@ class GameScene extends Phaser.Scene {
   }
 
   fillNoteQueue() {
-    while (this.noteQueue.length < PREVIEW_COUNT + 1) {
+    while (this.noteQueue.length < PREVIEW_COUNT + 1 && this.pageNotesQueued < PAGE_NOTE_COUNT) {
       this.noteQueue.push(Phaser.Math.Between(0, 3));
+      this.pageNotesQueued++;
     }
   }
 
@@ -163,7 +165,8 @@ class GameScene extends Phaser.Scene {
     this.currentNoteText.setText(symbols[this.noteQueue[0]]);
     this.currentNoteText.setColor('#ffffff');
     for (let i = 0; i < PREVIEW_COUNT; i++) {
-      this.previewTexts[i].setText(symbols[this.noteQueue[i + 1]]);
+      const noteIndex = this.noteQueue[i + 1];
+      this.previewTexts[i].setText(noteIndex === undefined ? '' : symbols[noteIndex]);
     }
   }
 
@@ -173,7 +176,6 @@ class GameScene extends Phaser.Scene {
 
   advanceNote() {
     this.noteQueue.shift();
-    this.fillNoteQueue();
     this.notesClearedInPage++;
     this.totalNotesCleared++;
 
@@ -183,6 +185,7 @@ class GameScene extends Phaser.Scene {
       this.onPageCleared();
     }
 
+    this.fillNoteQueue();
     this.refreshNoteDisplay();
     this.updatePageText();
   }
@@ -190,6 +193,7 @@ class GameScene extends Phaser.Scene {
   onPageCleared() {
     this.applyTimeDelta(PAGE_CLEAR_BONUS_SECONDS);
     this.pickNoteSet();
+    this.pageNotesQueued = 0;
   }
 
   pickNoteSet() {
