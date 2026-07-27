@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>몰래 게임하기 — 개발 보고서</title>
+<style>
+  :root {
+    --bg: #f7f8fb;
+    --bg-card: #ffffff;
+    --text: #1a1d27;
+    --text-muted: #5b6072;
+    --border: #e3e5ec;
+    --accent: #4f46e5;
+    --accent-soft: #eef0fd;
+    --green: #16a34a;
+    --yellow: #ca8a04;
+    --red: #dc2626;
+    --code-bg: #f1f2f7;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14161f;
+      --bg-card: #1c1f2b;
+      --text: #e7e9f2;
+      --text-muted: #9aa0b4;
+      --border: #2c2f3d;
+      --accent: #818cf8;
+      --accent-soft: #262a44;
+      --green: #4ade80;
+      --yellow: #facc15;
+      --red: #f87171;
+      --code-bg: #22263344;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #14161f; --bg-card: #1c1f2b; --text: #e7e9f2; --text-muted: #9aa0b4;
+    --border: #2c2f3d; --accent: #818cf8; --accent-soft: #262a44;
+    --green: #4ade80; --yellow: #facc15; --red: #f87171; --code-bg: #22263344;
+  }
+  :root[data-theme="light"] {
+    --bg: #f7f8fb; --bg-card: #ffffff; --text: #1a1d27; --text-muted: #5b6072;
+    --border: #e3e5ec; --accent: #4f46e5; --accent-soft: #eef0fd;
+    --green: #16a34a; --yellow: #ca8a04; --red: #dc2626; --code-bg: #f1f2f7;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.65;
+  }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 48px 20px 80px; }
+
+  header.hero {
+    text-align: center;
+    padding: 40px 24px 36px;
+    border-radius: 20px;
+    background: linear-gradient(150deg, var(--accent-soft), transparent);
+    border: 1px solid var(--border);
+    margin-bottom: 40px;
+  }
+  header.hero h1 { font-size: clamp(1.6rem, 4vw, 2.4rem); margin: 0 0 8px; }
+  header.hero p.subtitle { color: var(--text-muted); margin: 0 0 20px; font-size: 1.05rem; }
+  .cta-row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+  .btn {
+    display: inline-block;
+    padding: 10px 20px;
+    border-radius: 999px;
+    text-decoration: none;
+    font-weight: 600;
+    font-size: 0.95rem;
+    border: 1px solid var(--border);
+    transition: transform .15s ease;
+  }
+  .btn:hover { transform: translateY(-1px); }
+  .btn.primary { background: var(--accent); color: white; border-color: var(--accent); }
+  .btn.ghost { background: var(--bg-card); color: var(--text); }
+
+  section { margin-bottom: 44px; }
+  h2 {
+    font-size: 1.3rem;
+    margin: 0 0 18px;
+    padding-bottom: 10px;
+    border-bottom: 2px solid var(--accent-soft);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  h3 { font-size: 1.05rem; margin: 24px 0 10px; }
+  p { color: var(--text); }
+  .muted { color: var(--text-muted); font-size: 0.92rem; }
+
+  .card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px 22px;
+  }
+
+  .stack-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 14px;
+  }
+  .stack-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 16px 18px;
+  }
+  .stack-card .tag {
+    display: inline-block;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: var(--accent);
+    background: var(--accent-soft);
+    padding: 3px 9px;
+    border-radius: 999px;
+    margin-bottom: 8px;
+  }
+  .stack-card h4 { margin: 0 0 6px; font-size: 1rem; }
+  .stack-card p { margin: 0; font-size: 0.88rem; color: var(--text-muted); }
+
+  .stat-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    gap: 12px;
+    margin-bottom: 8px;
+  }
+  .stat {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 16px;
+    text-align: center;
+  }
+  .stat .num { font-size: 1.6rem; font-weight: 800; color: var(--accent); }
+  .stat .label { font-size: 0.8rem; color: var(--text-muted); margin-top: 2px; }
+
+  .timeline { border-left: 2px solid var(--border); margin-left: 8px; padding-left: 22px; }
+  .timeline .item { position: relative; padding-bottom: 20px; }
+  .timeline .item:last-child { padding-bottom: 0; }
+  .timeline .item::before {
+    content: '';
+    position: absolute;
+    left: -27px;
+    top: 4px;
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+  .timeline .item h4 { margin: 0 0 4px; font-size: 0.98rem; }
+  .timeline .item p { margin: 0; font-size: 0.88rem; color: var(--text-muted); }
+
+  table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); }
+  th { color: var(--text-muted); font-weight: 600; font-size: 0.82rem; text-transform: uppercase; letter-spacing: .03em; }
+  .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 14px; }
+  .table-wrap table { min-width: 480px; }
+  .table-wrap .card, .table-wrap { background: var(--bg-card); }
+
+  .state-pill { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; }
+  .state-away { background: color-mix(in srgb, var(--green) 18%, transparent); color: var(--green); }
+  .state-warn { background: color-mix(in srgb, var(--yellow) 18%, transparent); color: var(--yellow); }
+  .state-look { background: color-mix(in srgb, var(--red) 18%, transparent); color: var(--red); }
+
+  code, .code-inline {
+    background: var(--code-bg);
+    padding: 2px 6px;
+    border-radius: 6px;
+    font-family: "SF Mono", Consolas, Menlo, monospace;
+    font-size: 0.86em;
+  }
+
+  ul.plain { margin: 0; padding-left: 20px; }
+  ul.plain li { margin-bottom: 6px; }
+
+  footer { text-align: center; color: var(--text-muted); font-size: 0.85rem; padding-top: 20px; border-top: 1px solid var(--border); }
+  footer a { color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="hero">
+    <h1>🕹️ 몰래 게임하기</h1>
+    <p class="subtitle">수업 중 몰래 리듬 노트 게임을 하며 선생님에게 들키지 않고 버티는 생존·하이스코어 미니게임 — 개발 보고서</p>
+    <div class="cta-row">
+      <a class="btn primary" href="index.html">게임 플레이하기 →</a>
+      <a class="btn ghost" href="https://github.com/parkjongbin0520-spec/secretly-playing-game/blob/main/%ED%95%99%EC%8A%B5%EC%9E%90%EB%A3%8C.md">학습자료 보기</a>
+      <a class="btn ghost" href="https://github.com/parkjongbin0520-spec/secretly-playing-game">GitHub 저장소 보기</a>
+    </div>
+  </header>
+
+  <section>
+    <h2>📌 프로젝트 개요</h2>
+    <div class="card">
+      <p>
+        "무궁화 꽃이 피었습니다"(Red Light, Green Light) 구조를 교실 상황으로 재해석한 생존형 게임이다.
+        플레이어는 화면에 표시되는 노트 시퀀스를 순서대로 입력해 페이지를 클리어해 나가면서,
+        동시에 선생님의 <span class="state-pill state-away">안 봄</span> /
+        <span class="state-pill state-warn">경고</span> /
+        <span class="state-pill state-look">봄</span> 상태 전환을 살펴 "봄" 상태에서 들키지 않아야 한다.
+        제한시간이 0이 되거나(시간 종료) 의심치 게이지가 가득 차면(들킴) 게임오버이며,
+        그때까지 클리어한 노트 총 개수가 최종 점수가 된다.
+      </p>
+    </div>
+    <div class="stat-row" style="margin-top:14px;">
+      <div class="stat"><div class="num">8</div><div class="label">완료 Task</div></div>
+      <div class="stat"><div class="num">18</div><div class="label">커밋 수</div></div>
+      <div class="stat"><div class="num">308</div><div class="label">index.html 총 라인 수</div></div>
+      <div class="stat"><div class="num">1</div><div class="label">개발 기간(일)</div></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>🛠️ 기술 스택</h2>
+    <div class="stack-grid">
+      <div class="stack-card">
+        <span class="tag">Markup</span>
+        <h4>HTML5</h4>
+        <p>단일 <code>index.html</code> 파일 하나로 전체 게임을 구성. 별도 빌드 산출물 없이 그대로 배포 가능.</p>
+      </div>
+      <div class="stack-card">
+        <span class="tag">Style</span>
+        <h4>CSS3</h4>
+        <p>게임 캔버스를 화면 중앙에 배치하기 위한 최소한의 레이아웃 스타일만 사용.</p>
+      </div>
+      <div class="stack-card">
+        <span class="tag">Language</span>
+        <h4>JavaScript (ES6+)</h4>
+        <p>클래스 문법으로 씬(Scene)을 구성하고, 상태 머신·타이머·입력 처리 로직을 구현.</p>
+      </div>
+      <div class="stack-card">
+        <span class="tag">Game Engine</span>
+        <h4>Phaser 3.70.0</h4>
+        <p>CDN(jsDelivr)으로 로드하는 2D 게임 프레임워크. 빌드 도구 없이 vanilla 방식으로 사용. Graphics/Text API만으로 렌더링해 별도 이미지 에셋이 없다.</p>
+      </div>
+      <div class="stack-card">
+        <span class="tag">Workflow</span>
+        <h4>Spec-Driven Development</h4>
+        <p><code>spec/</code>(설계) → <code>plan/</code>(Task 단위 실행 계획) → 구현 → <code>reports/</code>(완료 보고서) 순서로 진행하는 문서 우선 개발 방식.</p>
+      </div>
+      <div class="stack-card">
+        <span class="tag">VCS / Hosting</span>
+        <h4>Git · GitHub Pages</h4>
+        <p>Task 단위로 커밋을 분리해 히스토리를 남겼고, GitHub Pages로 정적 배포하여 별도 서버 없이 브라우저에서 바로 플레이할 수 있다.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>🧩 씬(Scene) 구성</h2>
+    <div class="card">
+      <p><code>TitleScene</code> → <code>GameScene</code> → <code>GameOverScene</code> 3단계로 구성된다.</p>
+      <ul class="plain">
+        <li><strong>TitleScene</strong>: 타이틀 표시, 클릭 또는 스페이스바로 게임 시작</li>
+        <li><strong>GameScene</strong>: 노트 입력, 페이지 진행, 타이머, 선생님 상태 머신, 의심치 게이지 등 핵심 로직 전부 포함</li>
+        <li><strong>GameOverScene</strong>: 종료 사유(시간 종료/들킴)와 최종 점수 표시, 재시작 지원</li>
+      </ul>
+    </div>
+  </section>
+
+  <section>
+    <h2>📅 개발 과정 (Task 1~8)</h2>
+    <div class="timeline">
+      <div class="item"><h4>Task 1 — 씬 골격</h4><p>TitleScene / GameScene / GameOverScene 3개 씬 스켈레톤 구성</p></div>
+      <div class="item"><h4>Task 2 — 노트 시퀀스 매니저</h4><p>현재 노트 1개 표시 + 방향키 입력 판정 구현</p></div>
+      <div class="item"><h4>Task 3 — 페이지 진행</h4><p>페이지당 10개 노트, 노트 세트(QWER/ASDF/ZXCV/1234/방향키) 랜덤화 및 진행 시스템 구현</p></div>
+      <div class="item"><h4>Task 4 — 타이머 매니저</h4><p>제한시간, 오답 페널티(-1초), 페이지 클리어 보너스, 시간 종료 게임오버 구현</p></div>
+      <div class="item"><h4>Task 5 — 선생님 상태 머신</h4><p>안 봄/경고/봄 시각적 전환 구현. 설계 결함 발견으로 전환 타이밍을 재설계(아래 참고)</p></div>
+      <div class="item"><h4>Task 6 — 입력 분기 + 의심치 게이지</h4><p>"봄" 상태 입력 시 의심치 누적, "안 봄" 상태에서 자연 감소, 게이지 만충 시 들킴 게임오버</p></div>
+      <div class="item"><h4>Task 7 — 게임오버 화면 통합</h4><p>종료 사유 + 최종 점수 표시, 클릭/스페이스바 재시작 지원</p></div>
+      <div class="item"><h4>Task 8 — 통합 QA</h4><p>코드 추적 기반 로직 검증(페이지 진행, 동시 발생 엣지 케이스) 및 문서 갱신</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>🔍 주요 설계 변경 — 선생님 상태 전환 타이밍 재설계</h2>
+    <div class="card">
+      <p>
+        원래 계획은 타이머로 예약된 "경고"와, 매 프레임 확률로 발동하는 "예고 없는 전환"을 독립적으로 두는 구조였다.
+        그런데 이 둘을 그대로 구현하면 타이머 경고가 항상 확률 굴림보다 먼저 발동해버려,
+        "예고 없는 전환"이 실질적으로 발생할 수 없는 구조적 결함이 있었다.
+        Task 5 리뷰 단계에서 이를 발견해 조용히 고치지 않고 사용자에게 확인을 구했고,
+        아래와 같이 재설계했다.
+      </p>
+      <ul class="plain">
+        <li>"안 봄" 진입 후 <strong>최소 3초</strong>는 어떤 전환도 없음</li>
+        <li><strong>3~9초</strong> 구간: 매초 15% 확률로 <strong>"경고 후 전환"만</strong> 발동</li>
+        <li><strong>9초 이상</strong> 지속 시: 같은 확률로 발동하되 "경고 후 전환" / "예고 없는 전환"을 <strong>50:50</strong>으로 선택</li>
+      </ul>
+      <p class="muted">이 변경은 spec과 plan 문서 양쪽에 모두 반영해 문서-코드 동기화를 유지했다.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>⚖️ 밸런스 초기값</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>항목</th><th>값</th></tr></thead>
+        <tbody>
+          <tr><td>전체 제한시간</td><td>30초</td></tr>
+          <tr><td>페이지별 노트 수</td><td>10개 고정</td></tr>
+          <tr><td>페이지 클리어 보너스</td><td>+5초</td></tr>
+          <tr><td>오답 페널티</td><td>-1초</td></tr>
+          <tr><td>노트 집합 종류</td><td>QWER / ASDF / ZXCV / 1234 / 방향키</td></tr>
+          <tr><td>"안 봄" 전환 최소 대기시간</td><td>3초</td></tr>
+          <tr><td>"예고 없는 전환" 허용 시점</td><td>9초 이상 지속 시</td></tr>
+          <tr><td>전환 발동 확률(초당, 3초 이후)</td><td>15%</td></tr>
+          <tr><td>"경고" 상태 지속시간</td><td>0.2~1초(랜덤)</td></tr>
+          <tr><td>"봄" 전환 버퍼</td><td>0.1초</td></tr>
+          <tr><td>"봄" 상태 지속시간</td><td>1~2초(랜덤)</td></tr>
+          <tr><td>의심치 누적량(회당)</td><td>최대치의 약 34%</td></tr>
+          <tr><td>의심치 감소량(초당)</td><td>최대치의 5%</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2>🚧 스코프 밖 / 다음 계획</h2>
+    <div class="card">
+      <p class="muted">이번 버전에서 의도적으로 제외한 것:</p>
+      <ul class="plain">
+        <li>사운드/음악</li>
+        <li>이미지·픽셀아트 에셋</li>
+        <li>모바일 터치 대응, 반응형 레이아웃</li>
+        <li>난이도 옵션, 로컬 최고 기록 저장</li>
+      </ul>
+      <p class="muted" style="margin-top:14px;">다음 단계 후보:</p>
+      <ul class="plain">
+        <li>실제 브라우저 수동 QA 보완</li>
+        <li>사운드/에셋 등 스코프 밖 항목 확장 검토</li>
+        <li>플레이테스트 피드백을 반영한 밸런스 조정</li>
+      </ul>
+    </div>
+  </section>
+
+  <footer>
+    <p>
+      2026-07 여름 방학 비교과 AI 코딩 강의 산출물 ·
+      <a href="https://github.com/parkjongbin0520-spec/secretly-playing-game">GitHub 저장소</a> ·
+      <a href="index.html">게임 플레이하기</a>
+    </p>
+  </footer>
+
+</div>
+</body>
+</html>
